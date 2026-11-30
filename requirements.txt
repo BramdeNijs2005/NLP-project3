@@ -1,0 +1,24 @@
+# Python dependencies for NLP Project 3 (LLM-based emotion classification on GoEmotions).
+# Install with: bash jobs/install_env.sh   (on the Snellius login node)
+# Once everything works, pin exact versions with: pip freeze > requirements-lock.txt
+
+# Data
+pandas
+numpy
+scikit-learn
+kagglehub
+
+# LLMs: prompting and LoRA fine-tuning
+torch
+transformers
+accelerate
+peft
+bitsandbytes
+sentencepiece   # needed by T5 tokenizers (utils/paraphrase.py)
+
+# Paraphrasing / text tools
+nltk
+
+# Analysis and plots
+matplotlib
+tqdm
