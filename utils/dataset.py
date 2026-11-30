@@ -13,7 +13,7 @@ def get_dataset(data_location):
         testing_df = pd.read_csv(f"{data_location}/testing.csv")
         return training_df, validation_df, testing_df
     else:
-        if not os.path.exists(f".data/data/full_dataset/goemotions_1.csv"):
+        if not os.path.exists(f"../data/full_dataset/goemotions_1.csv"):
             path = kagglehub.dataset_download(
                 "debarshichanda/goemotions",
                 path="data/full_dataset/",
@@ -39,9 +39,9 @@ def get_dataset(data_location):
                 shutil.rmtree(data_dir)
 
 
-        path_to_set_1 = "/kaggle/input/goemotions/data/full_dataset/goemotions_1.csv"
-        path_to_set_2 = "/kaggle/input/goemotions/data/full_dataset/goemotions_2.csv"
-        path_to_set_3 = "/kaggle/input/goemotions/data/full_dataset/goemotions_3.csv"
+        path_to_set_1 = "../data/full_dataset/goemotions_1.csv"
+        path_to_set_2 = "../data/full_dataset/goemotions_2.csv"
+        path_to_set_3 = "../data/full_dataset/goemotions_3.csv"
         paths = [path_to_set_1, path_to_set_2, path_to_set_3]
 
         dataset = pd.concat(
@@ -60,6 +60,7 @@ def get_dataset(data_location):
              "sadness", "surprise", "neutral"]
         ].copy()
 
-        dataset.to_csv("./data/full_dataset/full_dataset.csv", index=False)
+        dataset.to_csv("../data/full_dataset/full_dataset.csv", index=False)
 
-        preprocess_data()
+        preprocess_data(dataset)
+
