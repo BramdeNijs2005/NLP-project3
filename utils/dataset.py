@@ -2,6 +2,7 @@
 import kagglehub
 import pandas as pd
 import os
+import shutil
 from preprocessing import preprocess_data
 
 def get_dataset(data_location):
@@ -12,12 +13,30 @@ def get_dataset(data_location):
         testing_df = pd.read_csv(f"{data_location}/testing.csv")
         return training_df, validation_df, testing_df
     else:
-        if not os.path.exists(f".data/full_dataset/goemotions_1.csv"):
-            _ = kagglehub.dataset_download(
+        if not os.path.exists(f".data/data/full_dataset/goemotions_1.csv"):
+            path = kagglehub.dataset_download(
                 "debarshichanda/goemotions",
-                path="./data/goemotions", #TODO needs editing based on where the data comes from
-                output_dir="./data/full_dataset"
+                path="data/full_dataset/",
+                output_dir="../data"
             )
+            # Move full_dataset one level up
+            destination = "../data/full_dataset"
+
+            if os.path.exists(destination):
+                shutil.rmtree(destination)
+
+            shutil.move(path, destination)
+
+            # Remove .complete directory
+            complete_dir = "../data/.complete"
+
+            if os.path.exists(complete_dir):
+                shutil.rmtree(complete_dir)
+
+            data_dir = "../data/data"
+
+            if os.path.exists(data_dir):
+                shutil.rmtree(data_dir)
 
 
         path_to_set_1 = "/kaggle/input/goemotions/data/full_dataset/goemotions_1.csv"
@@ -44,5 +63,3 @@ def get_dataset(data_location):
         dataset.to_csv("./data/full_dataset/full_dataset.csv", index=False)
 
         preprocess_data()
-
-
