@@ -5,19 +5,21 @@
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=1
 #SBATCH --gpus=1
+#SBATCH --output=logs/%x-%j.out
 
 date '+[%H:%M:%S-%d/%m/%y]'
 
-#Change the directories to correspond to the ones you have saved the project and data
-PROJECT_HOME=${HOME}/nlp1
+# Run from the repo root (submit with: sbatch jobs/generate.sh from the NLP-project3 folder)
+cd "${SLURM_SUBMIT_DIR:-.}"
 INSTRUCTION_TYPE="0-shot"
 MODEL_NAME="qwen-0.5b-instruct"
-INPUT_ID_PATH="part3/data/cross_validation_sets.pkl"
-OUTPUT_ID_PATH="part3/predictions"
+# In-distribution data: validation split for prompt tuning; switch to data/test_dataset.csv for final runs
+INPUT_ID_PATH="data/val_dataset.csv"
+OUTPUT_ID_PATH="predictions"
 
 echo "Activating environment"
-#Add the path to the virtual environment you have created
-source /home/eilia/nlp1-student/.venv/bin/activate
+# Shared project environment: modules, venv and HF cache (set up with jobs/install_env.sh)
+source jobs/env.sh
 
 echo "Executing python script"
 #Generating the in-distribution predictions
