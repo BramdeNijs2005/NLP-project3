@@ -90,7 +90,7 @@ def get_dataset():
         return preprocess_data(dataset)
 
 
-
-train_df, val_df, test_df = get_dataset()
-folds = make_cross_folds(train_df, n=5)
-save_folds(folds)
+if __name__ == "__main__":
+    train_df, val_df, test_df = get_dataset()
+    folds = make_cross_folds(train_df, n=5)
+    save_folds(folds)
