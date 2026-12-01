@@ -15,11 +15,7 @@ def get_config() -> argparse.Namespace:
     """Parse and return the training configuration."""
     parser = argparse.ArgumentParser()  # Parse training configuration
 
-    parser.add_argument(
-        "--data_location",
-        type=str,
-        defaults="./data/preprocessed_data"
-    )
+    
     #example
     # parser.add_argument(
     #     "--generate_batch_size",

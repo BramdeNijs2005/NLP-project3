@@ -35,3 +35,5 @@ def preprocess_data(df):
     train_df.to_csv("../data/train_dataset.csv", index=False)
     val_df.to_csv("../data/val_dataset.csv", index=False)
     test_df.to_csv("../data/test_dataset.csv", index=False)
+
+    return train_df, val_df, test_df
