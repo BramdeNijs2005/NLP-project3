@@ -18,6 +18,7 @@ import random
 from transformers import AutoTokenizer, AutoModelForCausalLM, set_seed
 from peft import PeftModel
 from tqdm import tqdm
+import re
 
 class Generation:
     def __init__(self, model_name: str, device: str,
@@ -183,3 +184,15 @@ class Generation:
         return generated_tokens, grouped
 
 
+def parse_generated_string(generated_string: str, label_names: list) -> list:
+    """Return the sorted list of label ids mentioned in the output; [] means unparseable."""
+    text = generated_string.lower()
+    found = set()
+
+    for idx, name in enumerate(label_names):
+        if re.search(rf"\b{re.escape(name)}\b", text):
+            found.add(idx)
+    # "neutral" together with real emotions is contradictory; keep the emotions.
+    if "neutral" in label_names and len(found) > 1:
+        found.discard(label_names.index("neutral"))
+    return sorted(found)
