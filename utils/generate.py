@@ -19,7 +19,7 @@ from transformers import AutoTokenizer, AutoModelForCausalLM, set_seed
 from peft import PeftModel
 from tqdm import tqdm
 import re
-from dataset import get_dataset
+from dataset import get_dataset, make_cross_folds
 
 class Generation:
     def __init__(self, model_name: str, device: str,
@@ -208,6 +208,7 @@ if __name__ == "__main__":
     args.add_argument("--instruction_type", type=str, default="few-shot", choices=["0-shot", "few-shot"])
     args.add_argument("--seed", type=int, default=0)
     args.add_argument("--output_path", type=str, default="predictions")
+    args.add_argument("--folds", type=int, default=5)
     args = args.parse_args()
 
     def resolve_adapter_path(fold):
@@ -224,6 +225,7 @@ if __name__ == "__main__":
 
     training_df, validation_df, testing_df = get_dataset()
     label_names = training_df.columns.tolist()[2:]
+    folds = make_cross_folds(training_df, args.folds, args.seed)
 
     original_model_name = args.model_name.split("-ft")[0]
     instruction =   f"""You are a bot that predicts the emotion present in a reddit comment. 

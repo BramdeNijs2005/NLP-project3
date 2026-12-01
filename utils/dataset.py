@@ -4,6 +4,31 @@ import pandas as pd
 import os
 import shutil
 from preprocessing import preprocess_data
+from iterstrat.ml_stratifiers import MultilabelStratifiedKFold
+import numpy as np
+
+def make_cross_folds(df, n=5, seed=42):
+    X = np.zeros((len(df), 1))
+    y = df.drop(columns=["text"]).values
+
+    skf = MultilabelStratifiedKFold(
+        n_splits=n,
+        shuffle=True,
+        random_state=seed
+    )
+
+    folds = []
+
+    for train_idx, val_idx in skf.split(X, y):
+        folds.append({
+            "train": train_idx,
+            "val": val_idx
+        })
+
+    return folds
+
+
+
 
 def get_dataset():
 
@@ -64,3 +89,8 @@ def get_dataset():
 
         return preprocess_data(dataset)
 
+
+
+train_df, val_df, test_df = get_dataset()
+folds = make_cross_folds(train_df, n=5)
+save_folds(folds)
