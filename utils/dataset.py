@@ -4,13 +4,38 @@ import pandas as pd
 import os
 import shutil
 from preprocessing import preprocess_data
+from iterstrat.ml_stratifiers import MultilabelStratifiedKFold
+import numpy as np
 
-def get_dataset(data_location):
+def make_cross_folds(df, n=5, seed=42):
+    X = np.zeros((len(df), 1))
+    y = df.drop(columns=["text"]).values
 
-    if os.path.exists(f"{data_location}training.csv"):
-        training_df = pd.read_csv(f"{data_location}/training.csv")
-        validation_df = pd.read_csv(f"{data_location}/validation.csv")
-        testing_df = pd.read_csv(f"{data_location}/testing.csv")
+    skf = MultilabelStratifiedKFold(
+        n_splits=n,
+        shuffle=True,
+        random_state=seed
+    )
+
+    folds = []
+
+    for train_idx, val_idx in skf.split(X, y):
+        folds.append({
+            "train": train_idx,
+            "val": val_idx
+        })
+
+    return folds
+
+
+
+
+def get_dataset():
+
+    if os.path.exists("../data/train_dataset.csv"):
+        training_df = pd.read_csv("../data/train_dataset.csv")
+        validation_df = pd.read_csv("../data/val_dataset.csv")
+        testing_df = pd.read_csv("../data/test_dataset.csv")
         return training_df, validation_df, testing_df
     else:
         if not os.path.exists(f"../data/full_dataset/goemotions_1.csv"):
@@ -62,5 +87,10 @@ def get_dataset(data_location):
 
         dataset.to_csv("../data/full_dataset/full_dataset.csv", index=False)
 
-        preprocess_data(dataset)
+        return preprocess_data(dataset)
 
+
+
+train_df, val_df, test_df = get_dataset()
+folds = make_cross_folds(train_df, n=5)
+save_folds(folds)
