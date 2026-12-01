@@ -1,0 +1,37 @@
+#!/bin/bash
+# Check that every downloaded model loads on a GPU and answers one prompt (offline).
+#   sbatch jobs/test_models.job      then read logs/test_models-<jobid>.out
+#SBATCH --job-name=test_models
+#SBATCH --partition=gpu_a100
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=18
+#SBATCH --gpus=1
+#SBATCH --time=00:20:00
+#SBATCH --output=logs/%x-%j.out
+
+set -euo pipefail
+cd "${SLURM_SUBMIT_DIR:-.}"
+source jobs/env.sh
+export HF_HUB_OFFLINE=1   # must load from the cache; fails fast if a model was not downloaded
+
+python - <<'PY'
+import sys, torch
+sys.path.insert(0, "utils")
+from download_models import MODELS
+from transformers import AutoTokenizer, AutoModelForCausalLM
+
+msg = [{"role": "user", "content": "Which emotion is in: 'Thanks so much, this made my day!' Answer with one word."}]
+for name, mid in MODELS.items():
+    try:
+        tok = AutoTokenizer.from_pretrained(mid)
+        model = AutoModelForCausalLM.from_pretrained(mid, torch_dtype=torch.bfloat16).to("cuda")
+        kw = {"enable_thinking": False} if "Qwen3" in mid else {}   # Qwen3: no reasoning trace
+        ids = tok.apply_chat_template(msg, add_generation_prompt=True, return_tensors="pt", **kw).to("cuda")
+        out = model.generate(ids, max_new_tokens=10, do_sample=False)
+        answer = tok.decode(out[0, ids.shape[-1]:], skip_special_tokens=True).strip()
+        print(f"{name:<20} OK  | {torch.cuda.max_memory_allocated()/1e9:.1f} GB | answer: {answer!r}")
+        del model; torch.cuda.empty_cache(); torch.cuda.reset_peak_memory_stats()
+    except Exception as err:
+        print(f"{name:<20} FAILED: {type(err).__name__}: {err}")
+PY
