@@ -63,4 +63,3 @@ def get_dataset(data_location):
         dataset.to_csv("../data/full_dataset/full_dataset.csv", index=False)
 
         preprocess_data(dataset)
-

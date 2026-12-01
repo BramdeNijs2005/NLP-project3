@@ -27,10 +27,6 @@ def split_data(df, train=0.7, val=0.15, test=0.15, random_state=42):
     return train_df, val_df, test_df
 
 def preprocess_data(df):
-
-
-
-
     train_df, val_df, test_df = split_data(df)
     train_df.to_csv("../data/train_dataset.csv", index=False)
     val_df.to_csv("../data/val_dataset.csv", index=False)
