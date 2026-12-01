@@ -5,12 +5,12 @@ import os
 import shutil
 from preprocessing import preprocess_data
 
-def get_dataset(data_location):
+def get_dataset():
 
-    if os.path.exists(f"{data_location}training.csv"):
-        training_df = pd.read_csv(f"{data_location}/training.csv")
-        validation_df = pd.read_csv(f"{data_location}/validation.csv")
-        testing_df = pd.read_csv(f"{data_location}/testing.csv")
+    if os.path.exists("../data/train_dataset.csv"):
+        training_df = pd.read_csv("../data/train_dataset.csv")
+        validation_df = pd.read_csv("../data/val_dataset.csv")
+        testing_df = pd.read_csv("../data/test_dataset.csv")
         return training_df, validation_df, testing_df
     else:
         if not os.path.exists(f"../data/full_dataset/goemotions_1.csv"):
@@ -62,4 +62,4 @@ def get_dataset(data_location):
 
         dataset.to_csv("../data/full_dataset/full_dataset.csv", index=False)
 
-        preprocess_data(dataset)
+        return preprocess_data(dataset)
