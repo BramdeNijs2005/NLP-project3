@@ -1,0 +1,28 @@
+#!/bin/bash
+# Download all LLMs into the shared Hugging Face cache ($HF_HOME from jobs/env.sh).
+# Submit from the repo root:
+#   sbatch jobs/download_models.job        then read logs/download_models-<jobid>.out
+# Runs on the "staging" partition: CPU-only and meant for transfers, so no GPU budget is used.
+# If this partition has no internet for you, run the same lines on the login node instead.
+#SBATCH --job-name=download_models
+#SBATCH --partition=staging
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=4
+#SBATCH --time=01:00:00
+#SBATCH --output=logs/%x-%j.out
+
+set -euo pipefail
+cd "${SLURM_SUBMIT_DIR:-.}"
+source jobs/env.sh
+
+# `hf auth login` saves the token in $HF_HOME/token, or in ~/.cache/huggingface/token
+# if HF_HOME was not set at login time. Use whichever exists (needed for gated Llama).
+if [ ! -f "$HF_HOME/token" ] && [ -f "$HOME/.cache/huggingface/token" ]; then
+    export HF_TOKEN_PATH="$HOME/.cache/huggingface/token"
+fi
+
+date '+[%H:%M:%S-%d/%m/%y] start'
+python utils/download_models.py
+du -sh "$HF_HOME"/hub/models--* 2>/dev/null || true
+date '+[%H:%M:%S-%d/%m/%y] done'

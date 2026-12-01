@@ -44,10 +44,10 @@ class Generation:
             mid = "Qwen/Qwen2.5-0.5B-Instruct"
         elif model_name == "qwen-0.5b-instruct-ft-lora":
             mid = "Qwen/Qwen2.5-0.5B-Instruct"
-        elif model_name == "qwen-1.7b-instruct":
-            mid = "Qwen/Qwen3-1.7B-Instruct"
-        elif model_name == "qwen-1.7b-instruct-ft-lora":
-            mid = "Qwen/Qwen3-1.7B-Instruct"
+        elif model_name == "qwen-1.7b":
+            mid = "Qwen/Qwen3-1.7B"
+        elif model_name == "qwen-1.7b-ft-lora":
+            mid = "Qwen/Qwen3-1.7B"
         else:
             raise ValueError(f"Model {model_name} not found")
 
