@@ -243,6 +243,9 @@ if __name__ == "__main__":
         device=args.device,
         adapter_path=resolve_adapter_path(None),
     )
+    #TODO make this into something working, maybe with cross folds as well,
+    # this is based on the genrate.py example from the tutorial
+    # I will look at making cross folds in the data processing part on utils
 
     _, generated_strings = gen.generate_greedy_batch(validation_df['text'].iloc[24], instruction)
     print(generated_strings)
