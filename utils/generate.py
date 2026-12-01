@@ -19,6 +19,7 @@ from transformers import AutoTokenizer, AutoModelForCausalLM, set_seed
 from peft import PeftModel
 from tqdm import tqdm
 import re
+from dataset import get_dataset
 
 class Generation:
     def __init__(self, model_name: str, device: str,
@@ -28,7 +29,7 @@ class Generation:
         self.max_new_tokens = max_new_tokens
         self.adapter_path = adapter_path
         self.tokenizer, self.model = self._load_tokenizer_and_model(
-            model_name, use_bf16=use_bf16 and self.device == "cuda", adapter_path=adapter_path
+            model_name, adapter_path=adapter_path
         )
         self.model.eval()
 
@@ -196,3 +197,52 @@ def parse_generated_string(generated_string: str, label_names: list) -> list:
     if "neutral" in label_names and len(found) > 1:
         found.discard(label_names.index("neutral"))
     return sorted(found)
+
+
+
+if __name__ == "__main__":
+
+    args = argparse.ArgumentParser()
+    args.add_argument("--device", type=str, default="cuda")
+    args.add_argument("--model_name", type=str, default="qwen-0.5b-instruct", choices=["qwen-0.5b-instruct", "llama-3b-instruct", "qwen-0.5b-instruct-ft-lora"])
+    args.add_argument("--instruction_type", type=str, default="few-shot", choices=["0-shot", "few-shot"])
+    args.add_argument("--seed", type=int, default=0)
+    args.add_argument("--output_path", type=str, default="predictions")
+    args = args.parse_args()
+
+    def resolve_adapter_path(fold):
+        # Base models ignore adapters; only FT LoRA needs a fold-specific path.
+        if "ft-lora" not in args.model_name:
+            return None
+        if args.adapter_path is None:
+            raise ValueError("--adapter_path is required when using a fine-tuned LoRA model")
+        return f"{args.adapter_path}/{original_model_name}-fold-{fold}/lora-adapter"
+
+
+
+    random.seed(args.seed)
+
+    training_df, validation_df, testing_df = get_dataset()
+    label_names = training_df.columns.tolist()[2:]
+
+    original_model_name = args.model_name.split("-ft")[0]
+    instruction =   f"""You are a bot that predicts the emotion present in a reddit comment. 
+                    A comment can contain multiple emotions, choose from  {label_names} \n"""
+
+    if args.instruction_type == "few-shot":
+        examples_text = "Here are some examples of inputs and outputs:\n"
+        for i in range(28):
+            sample = training_df[training_df[label_names[i]] == 1].iloc[i] #TODO random maken eigenlijk
+            columns_with_1 = sample[sample == 1].index.tolist()
+            examples_text += f"Input: {sample['text']} \nAnswer: {columns_with_1} \n"
+        instruction += examples_text
+
+    os.makedirs(args.output_path, exist_ok=True)
+    gen = Generation(
+        args.model_name,
+        device=args.device,
+        adapter_path=resolve_adapter_path(None),
+    )
+
+    _, generated_strings = gen.generate_greedy_batch(validation_df['text'].iloc[24], instruction)
+    print(generated_strings)
