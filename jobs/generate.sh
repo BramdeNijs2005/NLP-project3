@@ -6,16 +6,21 @@
 #SBATCH --cpus-per-task=1
 #SBATCH --gpus=1
 #SBATCH --output=logs/%x-%j.out
+#SBATCH --job-name=generate
 
 date '+[%H:%M:%S-%d/%m/%y]'
 
 # Run from the repo root (submit with: sbatch jobs/generate.sh from the NLP-project3 folder)
 cd "${SLURM_SUBMIT_DIR:-.}"
+set -euo pipefail
+export HF_HUB_OFFLINE=1   # models come from the cache filled by jobs/download_models.job
 INSTRUCTION_TYPE="0-shot"
 MODEL_NAME="qwen-0.5b-instruct"
-# In-distribution data: validation split for prompt tuning; switch to data/test_dataset.csv for final runs
-INPUT_ID_PATH="data/val_dataset.csv"
-OUTPUT_ID_PATH="predictions"
+SEED=0
+FOLDS=5
+# generate.py reads ../data/*.csv relative to utils/, so it runs from inside utils/;
+# predictions are written to <repo>/predictions
+OUTPUT_PATH="../predictions"
 
 echo "Activating environment"
 # Shared project environment: modules, venv and HF cache (set up with jobs/install_env.sh)
@@ -23,10 +28,13 @@ source jobs/env.sh
 
 echo "Executing python script"
 #Generating the in-distribution predictions
-python3 part3/utils/generate.py \
+cd utils
+python3 generate.py \
   --instruction_type "${INSTRUCTION_TYPE}" \
   --model_name "${MODEL_NAME}" \
-  --input_path "${INPUT_ID_PATH}" \
-  --output_path "${OUTPUT_ID_PATH}"
+  --seed "${SEED}" \
+  --folds "${FOLDS}" \
+  --output_path "${OUTPUT_PATH}"
+cd ..
 
 date '+[%H:%M:%S-%d/%m/%y]'
