@@ -9,7 +9,7 @@ import numpy as np
 
 def make_cross_folds(df, n=5, seed=42):
     X = np.zeros((len(df), 1))
-    y = df.drop(columns=["text"]).values
+    y = df.drop(columns=["text", "example_very_unclear"]).values
 
     skf = MultilabelStratifiedKFold(
         n_splits=n,
