@@ -77,7 +77,7 @@ class Generation:
         )
         if isinstance(t, torch.Tensor):
             t = t.tolist()
-        if isinstance(t, dict):
+        if hasattr(t, "keys") and "input_ids" in t:   # dict or transformers BatchEncoding
             t = t["input_ids"]
         if len(t) > 0 and isinstance(t[0], list):
             t = t[0]
@@ -294,7 +294,7 @@ if __name__ == "__main__":
             instruction += examples_text
 
         print(f"Start generating for fold {j}")
-        generate_predictions(gen, val_df.iloc[:100].reset_index(drop=True), save_data_dict, j, instruction, 16)
+        generate_predictions(gen, val_df, save_data_dict, j, instruction, 16)
         free_generation(gen)
 
 
