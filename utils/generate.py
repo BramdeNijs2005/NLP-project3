@@ -24,18 +24,20 @@ from dataset import get_dataset, make_cross_folds
 
 class Generation:
     def __init__(self, model_name: str, device: str,
-                 max_new_tokens: int = 300, use_bf16: bool = True, adapter_path: str = None):
+                 max_new_tokens: int = 30, use_bf16: bool = True, adapter_path: str = None):
 
         self.device = device
         self.max_new_tokens = max_new_tokens
         self.adapter_path = adapter_path
+        self.use_bf16 = use_bf16
         self.tokenizer, self.model = self._load_tokenizer_and_model(
             model_name, adapter_path=adapter_path
         )
         self.model.eval()
 
     def _load_tokenizer_and_model(self, model_name: str, adapter_path: str):
-        kwargs = {}
+        # bf16 halves GPU memory and is faster on an A100 (matters for Llama 3B)
+        kwargs = {"dtype": torch.bfloat16} if self.use_bf16 else {}
 
         if model_name == "llama-3b-instruct":
             mid = "meta-llama/Llama-3.2-3B-Instruct"
@@ -73,8 +75,10 @@ class Generation:
             {"role": "system", "content": instruction},
             {"role": "user", "content": f"Comment: {question}\nLabels:"},
         ]
+        # Qwen3 writes a long reasoning trace first unless thinking is switched off
+        extra = {"enable_thinking": False} if "Qwen3" in self.tokenizer.name_or_path else {}
         t = self.tokenizer.apply_chat_template(
-            messages, add_generation_prompt=True, tokenize=True
+            messages, add_generation_prompt=True, tokenize=True, **extra
         )
         if isinstance(t, torch.Tensor):
             t = t.tolist()
@@ -207,12 +211,16 @@ if __name__ == "__main__":
 
     args = argparse.ArgumentParser()
     args.add_argument("--device", type=str, default="cuda")
-    args.add_argument("--model_name", type=str, default="qwen-0.5b-instruct", choices=["qwen-0.5b-instruct", "llama-3b-instruct", "qwen-0.5b-instruct-ft-lora"])
+    args.add_argument("--model_name", type=str, default="qwen-0.5b-instruct", choices=["qwen-0.5b-instruct", "llama-3b-instruct", "qwen-1.7b", "qwen-0.5b-instruct-ft-lora"])
     args.add_argument("--instruction_type", type=str, default="few-shot", choices=["0-shot", "few-shot"])
     args.add_argument("--seed", type=int, default=0)
     args.add_argument("--output_path", type=str, default="predictions")
     args.add_argument("--folds", type=int, default=5)
     args.add_argument("--adapter_path", type=str, default=None)
+    args.add_argument("--n_shots", type=int, default=28,
+                      help="few-shot: 28 = one random example per label, fewer = that many random training comments")
+    args.add_argument("--shuffle_examples", action="store_true",
+                      help="few-shot: shuffle the order of the examples (default: label order)")
 
     args = args.parse_args()
 
@@ -251,7 +259,7 @@ if __name__ == "__main__":
 
 
         # Save the predictions for fold
-        with open(os.path.join(args.output_path, f"{args.model_name}_{args.instruction_type}_{fold}.json"), "w") as f:
+        with open(os.path.join(args.output_path, f"{args.model_name}_{shot_tag}_{fold}.json"), "w") as f:
             # JSON keys must be strings
             json.dump({str(k): v for k, v in save_data_dict[fold].items()}, f, indent=4)
 
@@ -278,6 +286,12 @@ if __name__ == "__main__":
     original_model_name = args.model_name.split("-ft")[0]
 
     os.makedirs(args.output_path, exist_ok=True)
+    # Tag in the output filename, so few-shot settings don't overwrite each other,
+    # e.g. qwen-0.5b-instruct_few-shot-8-shuffled_0.json
+    if args.instruction_type == "few-shot":
+        shot_tag = f"few-shot-{args.n_shots}-{'shuffled' if args.shuffle_examples else 'ordered'}"
+    else:
+        shot_tag = args.instruction_type
     save_data_dict = {}
     for j, fold in enumerate(folds):
         train_df = training_df.iloc[fold["train"]]
@@ -324,17 +338,28 @@ if __name__ == "__main__":
             """)
 
         if args.instruction_type == "few-shot":
+            # Examples come from this fold's training part only (never from the comments we evaluate)
+            rng = random.Random(args.seed + j)
+            if args.n_shots >= len(label_names):
+                # One random example per label, in label order (admiration ... neutral)
+                examples = [train_df[train_df[label].eq(1)].sample(1, random_state=rng.randint(0, 10**6)).iloc[0]
+                            for label in label_names]
+            else:
+                # n random training comments (follows the natural label distribution)
+                examples = [row for _, row in train_df.sample(args.n_shots, random_state=rng.randint(0, 10**6)).iterrows()]
+            if args.shuffle_examples:
+                rng.shuffle(examples)  # same examples, different order
+
             examples_text = "Here are some examples of inputs and outputs:\n"
-            for i in range(28):
-                sample = train_df[train_df[label_names[i]] == 1].iloc[i] #TODO random maken eigenlijk
-                columns_with_1 = sample[sample == 1].index.tolist()
+            for sample in examples:
+                columns_with_1 = [label for label in label_names if sample[label] == 1]
                 examples_text += f"Comment: {sample['text']}\nLabels: {', '.join(columns_with_1)}\n\n"
 
                 
             instruction += examples_text
 
         print(f"Start generating for fold {j}")
-        generate_predictions(gen, val_df, save_data_dict, j, instruction, 16)
+        generate_predictions(gen, val_df, save_data_dict, j, instruction, 64)
 
     # Free the model once, after all folds (inside the loop it deleted the model before fold 1)
     free_generation(gen)
