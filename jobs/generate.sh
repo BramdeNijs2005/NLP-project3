@@ -14,7 +14,7 @@ date '+[%H:%M:%S-%d/%m/%y]'
 cd "${SLURM_SUBMIT_DIR:-.}"
 set -euo pipefail
 export HF_HUB_OFFLINE=1   # models come from the cache filled by jobs/download_models.job
-INSTRUCTION_TYPE="0-shot"
+INSTRUCTION_TYPE="few-shot"
 MODEL_NAME="qwen-0.5b-instruct"
 SEED=0
 FOLDS=5
