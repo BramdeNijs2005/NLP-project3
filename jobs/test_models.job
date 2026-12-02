@@ -16,7 +16,7 @@ source jobs/env.sh
 export HF_HUB_OFFLINE=1   # must load from the cache; fails fast if a model was not downloaded
 
 python - <<'PY'
-import sys, torch
+import sys, traceback, torch
 sys.path.insert(0, "utils")
 from download_models import MODELS
 from transformers import AutoTokenizer, AutoModelForCausalLM
@@ -25,13 +25,17 @@ msg = [{"role": "user", "content": "Which emotion is in: 'Thanks so much, this m
 for name, mid in MODELS.items():
     try:
         tok = AutoTokenizer.from_pretrained(mid)
-        model = AutoModelForCausalLM.from_pretrained(mid, torch_dtype=torch.bfloat16).to("cuda")
+        model = AutoModelForCausalLM.from_pretrained(mid, dtype=torch.bfloat16).to("cuda")
         kw = {"enable_thinking": False} if "Qwen3" in mid else {}   # Qwen3: no reasoning trace
-        ids = tok.apply_chat_template(msg, add_generation_prompt=True, return_tensors="pt", **kw).to("cuda")
-        out = model.generate(ids, max_new_tokens=10, do_sample=False)
-        answer = tok.decode(out[0, ids.shape[-1]:], skip_special_tokens=True).strip()
+        # Newer transformers return a dict (input_ids + attention_mask), so ask for it explicitly
+        inputs = tok.apply_chat_template(msg, add_generation_prompt=True, return_tensors="pt",
+                                         return_dict=True, **kw).to("cuda")
+        out = model.generate(**inputs, max_new_tokens=10, do_sample=False,
+                             pad_token_id=tok.pad_token_id or tok.eos_token_id)
+        answer = tok.decode(out[0, inputs["input_ids"].shape[-1]:], skip_special_tokens=True).strip()
         print(f"{name:<20} OK  | {torch.cuda.max_memory_allocated()/1e9:.1f} GB | answer: {answer!r}")
         del model; torch.cuda.empty_cache(); torch.cuda.reset_peak_memory_stats()
     except Exception as err:
         print(f"{name:<20} FAILED: {type(err).__name__}: {err}")
+        traceback.print_exc()
 PY
