@@ -19,6 +19,7 @@ from transformers import AutoTokenizer, AutoModelForCausalLM, set_seed
 from peft import PeftModel
 from tqdm import tqdm
 import re
+import textwrap
 from dataset import get_dataset, make_cross_folds
 
 class Generation:
@@ -70,7 +71,7 @@ class Generation:
     def _prompt_ids(self, question: str, instruction: str) -> list:
         messages = [
             {"role": "system", "content": instruction},
-            {"role": "user", "content": f"Input: {question}\nAnswer:"},
+            {"role": "user", "content": f"Comment: {question}\nLabels:"},
         ]
         t = self.tokenizer.apply_chat_template(
             messages, add_generation_prompt=True, tokenize=True
@@ -281,16 +282,54 @@ if __name__ == "__main__":
         train_df = training_df.iloc[fold["train"]]
         val_df = training_df.iloc[fold["val"]]
 
-        instruction = f"""You are a bot that predicts the emotion present in a reddit comment. 
-                            A comment can contain multiple emotions, choose from  {label_names} \n"""
 
+        instruction = textwrap.dedent("""\
+            You label the emotions expressed in a Reddit comment.
+
+            Choose one or more labels from this list, and ONLY from this list:
+            admiration - finding something impressive or worthy of respect
+            amusement - finding something funny
+            anger - strong displeasure or hostility
+            annoyance - mild irritation
+            approval - agreeing with or accepting something
+            caring - concern for someone's wellbeing
+            confusion - not understanding something
+            curiosity - wanting to know more
+            desire - wanting something
+            disappointment - sadness that expectations were not met
+            disapproval - disagreeing with or rejecting something
+            disgust - revulsion
+            embarrassment - self-consciousness or shame
+            excitement - eager enthusiasm
+            fear - being afraid or worried
+            gratitude - thankfulness
+            grief - deep sorrow over a loss
+            joy - happiness
+            love - strong affection
+            nervousness - anxiety or unease
+            optimism - hope about the future
+            pride - satisfaction in one's own achievement
+            realization - suddenly understanding something
+            relief - comfort after stress ends
+            remorse - regret for one's own action
+            sadness - unhappiness
+            surprise - astonishment at something unexpected
+            neutral - no emotion is expressed
+
+            Rules:
+            - Answer with the label names only, lowercase, separated by commas.
+            - Use neutral only if no other label applies.
+            - Do not use any word that is not in the list.
+            """)
 
         if args.instruction_type == "few-shot":
             examples_text = "Here are some examples of inputs and outputs:\n"
             for i in range(28):
                 sample = train_df[train_df[label_names[i]] == 1].iloc[i] #TODO random maken eigenlijk
                 columns_with_1 = sample[sample == 1].index.tolist()
-                examples_text += f"Input: {sample['text']} \nAnswer: {columns_with_1} \n"
+                examples_text += f"Comment: {sample['text']}\nLabels: {', '.join(columns_with_1)}\n\n"
+
+                
             instruction += examples_text
 
         print(f"Start generating for fold {j}")
