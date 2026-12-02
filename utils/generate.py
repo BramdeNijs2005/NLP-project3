@@ -196,6 +196,8 @@ def parse_generated_string(generated_string: str, label_names: list) -> list:
     # "neutral" together with real emotions is contradictory; keep the emotions.
     if "neutral" in label_names and len(found) > 1:
         found.discard(label_names.index("neutral"))
+    if len(found)==0:
+        found.add(label_names.index("neutral"))
     return sorted(found)
 
 
@@ -209,6 +211,8 @@ if __name__ == "__main__":
     args.add_argument("--seed", type=int, default=0)
     args.add_argument("--output_path", type=str, default="predictions")
     args.add_argument("--folds", type=int, default=5)
+    args.add_argument("--adapter_path", type=str, default=None)
+
     args = args.parse_args()
 
     def resolve_adapter_path(fold):
@@ -220,34 +224,73 @@ if __name__ == "__main__":
         return f"{args.adapter_path}/{original_model_name}-fold-{fold}/lora-adapter"
 
 
+    def generate_predictions(gen, data, save_data_dict, fold: int, instruction: str, seed: int, batch_size: int):
+        save_data_dict[fold] = {}
+        n = data.shape[0]
+
+        # Pass 1: batched greedy decoding
+        for start in tqdm(range(0, n, batch_size), desc=f"fold {fold} greedy"):
+            batch = data.loc[start: start + batch_size]
+            sentences = batch['text']
+            labels = batch[training_df.columns.tolist()[2:]]
+
+            _, generated_strings = gen.generate_greedy_batch(sentences, instruction)
+
+            for offset, (sentence, label, generated_string) in enumerate(
+                    zip(sentences, labels, generated_strings)
+            ):
+                idx = start + offset
+                save_data_dict[fold][idx] = {
+                    "sentence": sentence,
+                    "generated_string": generated_string,
+                    "predicted_label": parse_generated_string(generated_string),
+                    "label": label,
+                }
+
+
+        # Save the predictions for fold
+        with open(os.path.join(args.output_path, f"{args.model_name}_{args.instruction_type}_{fold}.json"), "w") as f:
+            # JSON keys must be strings
+            json.dump({str(k): v for k, v in save_data_dict[fold].items()}, f, indent=4)
+
+
+    def free_generation(gen):
+        # Drop model/tokenizer refs so the next fold can load without OOM.
+        if gen is None:
+            return
+        del gen.model
+        del gen.tokenizer
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
 
     random.seed(args.seed)
-
+    gen = Generation(
+        args.model_name,
+        device=args.device,
+        adapter_path=resolve_adapter_path(args.adapter_path),
+    )
     training_df, validation_df, testing_df = get_dataset()
     label_names = training_df.columns.tolist()[2:]
     folds = make_cross_folds(training_df, args.folds, args.seed)
 
     original_model_name = args.model_name.split("-ft")[0]
-    instruction =   f"""You are a bot that predicts the emotion present in a reddit comment. 
-                    A comment can contain multiple emotions, choose from  {label_names} \n"""
-
-    if args.instruction_type == "few-shot":
-        examples_text = "Here are some examples of inputs and outputs:\n"
-        for i in range(28):
-            sample = training_df[training_df[label_names[i]] == 1].iloc[i] #TODO random maken eigenlijk
-            columns_with_1 = sample[sample == 1].index.tolist()
-            examples_text += f"Input: {sample['text']} \nAnswer: {columns_with_1} \n"
-        instruction += examples_text
 
     os.makedirs(args.output_path, exist_ok=True)
-    gen = Generation(
-        args.model_name,
-        device=args.device,
-        adapter_path=resolve_adapter_path(None),
-    )
-    #TODO make this into something working, maybe with cross folds as well,
-    # this is based on the genrate.py example from the tutorial
-    # I will look at making cross folds in the data processing part on utils
 
-    _, generated_strings = gen.generate_greedy_batch(validation_df['text'].iloc[24], instruction)
-    print(generated_strings)
+    for j, fold in enumerate(folds):
+        train_df = training_df.iloc[fold["train"]]
+        val_df = training_df.iloc[fold["val"]]
+
+        instruction = f"""You are a bot that predicts the emotion present in a reddit comment. 
+                            A comment can contain multiple emotions, choose from  {label_names} \n"""
+
+
+        if args.instruction_type == "few-shot":
+            examples_text = "Here are some examples of inputs and outputs:\n"
+            for i in range(28):
+                sample = train_df[train_df[label_names[i]] == 1].iloc[i] #TODO random maken eigenlijk
+                columns_with_1 = sample[sample == 1].index.tolist()
+                examples_text += f"Input: {sample['text']} \nAnswer: {columns_with_1} \n"
+            instruction += examples_text
+
+
