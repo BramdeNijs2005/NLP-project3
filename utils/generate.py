@@ -77,7 +77,7 @@ class Generation:
         )
         if isinstance(t, torch.Tensor):
             t = t.tolist()
-        if isinstance(t, dict):
+        if hasattr(t, "keys") and "input_ids" in t:   # dict or transformers BatchEncoding
             t = t["input_ids"]
         if len(t) > 0 and isinstance(t[0], list):
             t = t[0]
@@ -230,9 +230,10 @@ if __name__ == "__main__":
 
         # Pass 1: batched greedy decoding
         for start in tqdm(range(0, n, batch_size), desc=f"fold {fold} greedy"):
-            batch = data.loc[start: start + batch_size]
+            batch = data.iloc[start: start + batch_size]
             sentences = batch['text']
-            labels = batch[training_df.columns.tolist()[2:]]
+            # Gold labels as lists of label ids per comment, e.g. [3, 27]
+            labels = [[i for i, v in enumerate(row) if v == 1] for row in batch[label_names].values]
 
             _, generated_strings = gen.generate_greedy_batch(sentences, instruction)
 
@@ -243,7 +244,7 @@ if __name__ == "__main__":
                 save_data_dict[fold][idx] = {
                     "sentence": sentence,
                     "generated_string": generated_string,
-                    "predicted_label": parse_generated_string(generated_string),
+                    "predicted_label": parse_generated_string(generated_string, label_names),
                     "label": label,
                 }
 
@@ -295,6 +296,8 @@ if __name__ == "__main__":
 
         print(f"Start generating for fold {j}")
         generate_predictions(gen, val_df.iloc[:100].reset_index(drop=True), save_data_dict, j, instruction, 16)
-        free_generation(gen)
+
+    # Free the model once, after all folds (inside the loop it deleted the model before fold 1)
+    free_generation(gen)
 
 
