@@ -209,6 +209,8 @@ if __name__ == "__main__":
     args.add_argument("--seed", type=int, default=0)
     args.add_argument("--output_path", type=str, default="predictions")
     args.add_argument("--folds", type=int, default=5)
+    args.add_argument("--adapter_path", type=str, default=None)
+
     args = args.parse_args()
 
     def resolve_adapter_path(fold):
@@ -231,13 +233,16 @@ if __name__ == "__main__":
     instruction =   f"""You are a bot that predicts the emotion present in a reddit comment. 
                     A comment can contain multiple emotions, choose from  {label_names} \n"""
 
-    if args.instruction_type == "few-shot":
-        examples_text = "Here are some examples of inputs and outputs:\n"
-        for i in range(28):
-            sample = training_df[training_df[label_names[i]] == 1].iloc[i] #TODO random maken eigenlijk
-            columns_with_1 = sample[sample == 1].index.tolist()
-            examples_text += f"Input: {sample['text']} \nAnswer: {columns_with_1} \n"
-        instruction += examples_text
+    for i in range(args.folds):
+
+
+        if args.instruction_type == "few-shot":
+            examples_text = "Here are some examples of inputs and outputs:\n"
+            for i in range(28):
+                sample = training_df[training_df[label_names[i]] == 1].iloc[i] #TODO random maken eigenlijk
+                columns_with_1 = sample[sample == 1].index.tolist()
+                examples_text += f"Input: {sample['text']} \nAnswer: {columns_with_1} \n"
+            instruction += examples_text
 
     os.makedirs(args.output_path, exist_ok=True)
     gen = Generation(
