@@ -6,6 +6,7 @@
 #SBATCH --cpus-per-task=1
 #SBATCH --gpus=1
 #SBATCH --job-name=fine_tuning
+#SBATCH --output=logs/%x-%j.out
 
 date '+[%H:%M:%S-%d/%m/%y]'
 
