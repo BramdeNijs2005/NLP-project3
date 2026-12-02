@@ -224,7 +224,7 @@ if __name__ == "__main__":
         return f"{args.adapter_path}/{original_model_name}-fold-{fold}/lora-adapter"
 
 
-    def generate_predictions(gen, data, save_data_dict, fold: int, instruction: str, seed: int, batch_size: int):
+    def generate_predictions(gen, data, save_data_dict, fold: int, instruction: str, batch_size: int):
         save_data_dict[fold] = {}
         n = data.shape[0]
 
@@ -276,7 +276,7 @@ if __name__ == "__main__":
     original_model_name = args.model_name.split("-ft")[0]
 
     os.makedirs(args.output_path, exist_ok=True)
-
+    save_data_dict = {}
     for j, fold in enumerate(folds):
         train_df = training_df.iloc[fold["train"]]
         val_df = training_df.iloc[fold["val"]]
@@ -292,5 +292,9 @@ if __name__ == "__main__":
                 columns_with_1 = sample[sample == 1].index.tolist()
                 examples_text += f"Input: {sample['text']} \nAnswer: {columns_with_1} \n"
             instruction += examples_text
+
+
+        generate_predictions(gen, val_df, save_data_dict, j, instruction, 16)
+        free_generation(gen)
 
 
