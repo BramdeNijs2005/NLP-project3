@@ -293,7 +293,7 @@ if __name__ == "__main__":
                 examples_text += f"Input: {sample['text']} \nAnswer: {columns_with_1} \n"
             instruction += examples_text
 
-
+        print(f"Start generating for fold {j}")
         generate_predictions(gen, val_df, save_data_dict, j, instruction, 16)
         free_generation(gen)
 
