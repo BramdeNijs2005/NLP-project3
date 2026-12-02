@@ -294,7 +294,7 @@ if __name__ == "__main__":
             instruction += examples_text
 
         print(f"Start generating for fold {j}")
-        generate_predictions(gen, val_df, save_data_dict, j, instruction, 16)
+        generate_predictions(gen, val_df.loc[:100], save_data_dict, j, instruction, 16)
         free_generation(gen)
 
 
