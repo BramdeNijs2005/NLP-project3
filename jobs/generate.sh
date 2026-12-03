@@ -24,6 +24,16 @@ FOLDS=5
 # generate.py reads ../data/*.csv relative to utils/, so it runs from inside utils/;
 # predictions are written to <repo>/predictions
 OUTPUT_PATH="../predictions"
+RESULTS_PATH="../results"
+
+# Same name tag generate.py uses for the prediction files
+if [ "${INSTRUCTION_TYPE}" = "few-shot" ]; then
+  if [ "${SHUFFLE}" = "true" ]; then ORDER="shuffled"; else ORDER="ordered"; fi
+  TAG="few-shot-${N_SHOTS}-${ORDER}"
+else
+  TAG="${INSTRUCTION_TYPE}"
+fi
+echo "Run: ${MODEL_NAME} ${TAG}"
 
 echo "Activating environment"
 # Shared project environment: modules, venv and HF cache (set up with jobs/install_env.sh)
@@ -40,6 +50,13 @@ python3 generate.py \
   --n_shots "${N_SHOTS}" \
   $( [ "${SHUFFLE}" = "true" ] && echo "--shuffle_examples" ) \
   --output_path "${OUTPUT_PATH}"
+
+echo "Evaluating predictions"
+python3 evaluate.py \
+  --model_name "${MODEL_NAME}" \
+  --tag "${TAG}" \
+  --predictions_path "${OUTPUT_PATH}" \
+  --results_path "${RESULTS_PATH}"
 cd ..
 
 date '+[%H:%M:%S-%d/%m/%y]'

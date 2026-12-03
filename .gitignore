@@ -2,3 +2,4 @@ data/
 predictions/
 logs/
 .DS_Store
+results/
