@@ -302,6 +302,7 @@ if __name__ == "__main__":
             You label the emotions expressed in a Reddit comment.
 
             Choose one or more labels from this list, and ONLY from this list:
+            neutral - no clear emotion: a factual statement, a question, information, or plain agreement
             admiration - finding something impressive or worthy of respect
             amusement - finding something funny
             anger - strong displeasure or hostility
@@ -329,11 +330,11 @@ if __name__ == "__main__":
             remorse - regret for one's own action
             sadness - unhappiness
             surprise - astonishment at something unexpected
-            neutral - no emotion is expressed
 
             Rules:
+            - Many comments express no emotion. If the comment does not clearly express an emotion, answer neutral.
+            - Most comments have one emotion. Give one label; add a second only if it is clearly present.
             - Answer with the label names only, lowercase, separated by commas.
-            - Use neutral only if no other label applies.
             - Do not use any word that is not in the list.
             """)
 
