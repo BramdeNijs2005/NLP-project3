@@ -15,7 +15,7 @@ cd "${SLURM_SUBMIT_DIR:-.}"
 set -euo pipefail
 export HF_HUB_OFFLINE=1   # models come from the cache filled by jobs/download_models.job
 
-MODEL_NAME="qwen-0.5b-instruct"
+MODEL_NAME="qwen-0.5b-instruct-ft-lora"
 
 INSTRUCTION_TYPE="few-shot"
 SEED=0
