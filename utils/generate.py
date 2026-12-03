@@ -275,11 +275,7 @@ if __name__ == "__main__":
             torch.cuda.empty_cache()
 
     random.seed(args.seed)
-    gen = Generation(
-        args.model_name,
-        device=args.device,
-        adapter_path=resolve_adapter_path(args.adapter_path),
-    )
+
     training_df, validation_df, testing_df = get_dataset()
     label_names = training_df.columns.tolist()[2:]
     folds = make_cross_folds(training_df, args.folds, args.seed)
@@ -295,6 +291,11 @@ if __name__ == "__main__":
         shot_tag = args.instruction_type
     save_data_dict = {}
     for j, fold in enumerate(folds):
+        gen = Generation(
+            args.model_name,
+            device=args.device,
+            adapter_path=resolve_adapter_path(j),
+        )
         train_df = training_df.iloc[fold["train"]]
         val_df = training_df.iloc[fold["val"]]
 
@@ -362,8 +363,9 @@ if __name__ == "__main__":
 
         print(f"Start generating for fold {j}")
         generate_predictions(gen, val_df, save_data_dict, j, instruction, 64)
+        free_generation(gen)
 
     # Free the model once, after all folds (inside the loop it deleted the model before fold 1)
-    free_generation(gen)
+
 
 
