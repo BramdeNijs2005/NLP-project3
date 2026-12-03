@@ -15,7 +15,7 @@ import textwrap
 MODEL_IDS = {
     "llama-3b-instruct": "meta-llama/Llama-3.2-3B-Instruct",
     "qwen-0.5b-instruct": "Qwen/Qwen2.5-0.5B-Instruct",
-    "qwen-1.7b-instruct": "Qwen/Qwen3-1.7B-Instruct",
+    "qwen-1.7b": "Qwen/Qwen3-1.7B",
 }
 
 

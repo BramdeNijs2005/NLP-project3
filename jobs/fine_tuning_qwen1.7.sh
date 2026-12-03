@@ -12,7 +12,7 @@ date '+[%H:%M:%S-%d/%m/%y]'
 
 cd "${SLURM_SUBMIT_DIR:-.}"
 FOLD=0
-MODEL_NAME="qwen-1.7b-instruct"
+MODEL_NAME="qwen-1.7b"
 # In-distribution data: validation split for prompt tuning; switch to data/test_dataset.csv for final runs
 INPUT_ID_PATH="data/val_dataset.csv"
 OUTPUT_ID_PATH="lora-models"

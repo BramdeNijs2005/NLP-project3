@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH --time=00:02:00
+#SBATCH --time=01:00:00
 #SBATCH --partition=gpu_a100
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
