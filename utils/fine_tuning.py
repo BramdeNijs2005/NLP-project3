@@ -10,6 +10,7 @@ from trl import SFTConfig, SFTTrainer
 
 from datasets import Dataset
 from dataset import get_dataset, make_cross_folds
+import textwrap
 
 MODEL_IDS = {
     "llama-3b-instruct": "meta-llama/Llama-3.2-3B-Instruct",
@@ -20,10 +21,45 @@ MODEL_IDS = {
 
 def build_instruction(label_names: list) -> str:
     """System prompt. Use the same function in generate.py so training and inference prompts match."""
-    return (
-        "You are a bot that predicts the emotion present in a reddit comment. "
-        f"A comment can contain multiple emotions, choose from {label_names}. "
-        "Answer with the emotion names only, separated by commas.\n"
+    return textwrap.dedent("""\
+            You label the emotions expressed in a Reddit comment.
+
+            Choose one or more labels from this list, and ONLY from this list:
+            neutral - no clear emotion: a factual statement, a question, information, or plain agreement
+            admiration - finding something impressive or worthy of respect
+            amusement - finding something funny
+            anger - strong displeasure or hostility
+            annoyance - mild irritation
+            approval - agreeing with or accepting something
+            caring - concern for someone's wellbeing
+            confusion - not understanding something
+            curiosity - wanting to know more
+            desire - wanting something
+            disappointment - sadness that expectations were not met
+            disapproval - disagreeing with or rejecting something
+            disgust - revulsion
+            embarrassment - self-consciousness or shame
+            excitement - eager enthusiasm
+            fear - being afraid or worried
+            gratitude - thankfulness
+            grief - deep sorrow over a loss
+            joy - happiness
+            love - strong affection
+            nervousness - anxiety or unease
+            optimism - hope about the future
+            pride - satisfaction in one's own achievement
+            realization - suddenly understanding something
+            relief - comfort after stress ends
+            remorse - regret for one's own action
+            sadness - unhappiness
+            surprise - astonishment at something unexpected
+
+            Rules:
+            - Many comments express no emotion. If the comment does not clearly express an emotion, answer neutral.
+            - Give one label; add a second only if it is clearly present.
+            - Answer with the label names only, lowercase, separated by commas.
+            - Do not use any word that is not in the list.
+            """
     )
 
 
