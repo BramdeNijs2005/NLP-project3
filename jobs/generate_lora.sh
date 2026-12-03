@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH --time=00:45:00
+#SBATCH --time=00:05:00
 #SBATCH --partition=gpu_a100
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
@@ -15,7 +15,7 @@ cd "${SLURM_SUBMIT_DIR:-.}"
 set -euo pipefail
 export HF_HUB_OFFLINE=1   # models come from the cache filled by jobs/download_models.job
 INSTRUCTION_TYPE="few-shot"
-MODEL_NAME="qwen-0.5b-instruct"
+MODEL_NAME="qwen-0.5b-instruct-ft-lora"
 SEED=0
 # few-shot only: 28 = one random example per label, fewer = random comments; SHUFFLE=true shuffles their order
 N_SHOTS=28
