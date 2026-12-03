@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH --time=00:30:00
+#SBATCH --time=00:45:00
 #SBATCH --partition=gpu_a100
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
@@ -17,6 +17,9 @@ export HF_HUB_OFFLINE=1   # models come from the cache filled by jobs/download_m
 INSTRUCTION_TYPE="few-shot"
 MODEL_NAME="qwen-0.5b-instruct"
 SEED=0
+# few-shot only: 28 = one random example per label, fewer = random comments; SHUFFLE=true shuffles their order
+N_SHOTS=28
+SHUFFLE=false
 FOLDS=5
 # generate.py reads ../data/*.csv relative to utils/, so it runs from inside utils/;
 # predictions are written to <repo>/predictions
@@ -34,6 +37,8 @@ python3 generate.py \
   --model_name "${MODEL_NAME}" \
   --seed "${SEED}" \
   --folds "${FOLDS}" \
+  --n_shots "${N_SHOTS}" \
+  $( [ "${SHUFFLE}" = "true" ] && echo "--shuffle_examples" ) \
   --output_path "${OUTPUT_PATH}"
 cd ..
 
