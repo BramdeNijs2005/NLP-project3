@@ -84,7 +84,7 @@ class FineTuning:
             disable_tqdm=False,
         )
 
-    def _to_dataset(self, df) -> Dataset:
+    def _to_dataset(self, df):
         """Turn a dataframe (text + one 0/1 column per emotion) into prompt/completion chat data.
 
         With prompt/completion data, SFTTrainer applies the chat template itself and only
