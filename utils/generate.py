@@ -223,6 +223,7 @@ if __name__ == "__main__":
                       help="few-shot: shuffle the order of the examples (default: label order)")
 
     args = args.parse_args()
+    original_model_name = args.model_name.split("-ft")[0]
 
     def resolve_adapter_path(fold):
         # Base models ignore adapters; only FT LoRA needs a fold-specific path.
