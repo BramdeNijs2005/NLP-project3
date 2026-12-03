@@ -8,6 +8,7 @@ from peft import LoraConfig
 from transformers import AutoModelForCausalLM, AutoTokenizer, set_seed
 from trl import SFTConfig, SFTTrainer
 
+from datasets import Dataset
 from dataset import get_dataset, make_cross_folds
 
 MODEL_IDS = {

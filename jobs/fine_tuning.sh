@@ -25,7 +25,6 @@ echo "Starting fine-tuning"
 cd utils
 python3 fine_tuning.py \
   --model_name "${MODEL_NAME}" \
-  --input_path "${INPUT_ID_PATH}" \
   --output_dir "${OUTPUT_ID_PATH}" \
   --use_bf16 \
   --per_device_train_batch_size 16 \
