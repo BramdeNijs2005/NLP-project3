@@ -15,7 +15,7 @@ import textwrap
 MODEL_IDS = {
     "llama-3b-instruct": "meta-llama/Llama-3.2-3B-Instruct",
     "qwen-0.5b-instruct": "Qwen/Qwen2.5-0.5B-Instruct",
-    "qwen-1.7b-instruct": "Qwen/Qwen3-1.7B-Instruct",
+    "qwen-1.7b": "Qwen/Qwen3-1.7B",
 }
 
 
@@ -119,6 +119,7 @@ class FineTuning:
             max_length=self.max_length,
             seed=seed,
             disable_tqdm=False,
+            completion_only_loss=True,
         )
 
     def _to_dataset(self, df) -> Dataset:
@@ -206,7 +207,7 @@ if __name__ == "__main__":
     parser.add_argument("--use_bf16", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--output_dir", type=str, default="/home/eilia/nlp1/part3/lora-models")
     parser.add_argument("--seed", type=int, default=0, help="Keep equal to generate.py so the folds are identical")
-    parser.add_argument("--max_length", type=int, default=256)
+    parser.add_argument("--max_length", type=int, default=512)
     parser.add_argument("--num_train_epochs", type=int, default=1)
     parser.add_argument("--per_device_train_batch_size", type=int, default=64)
     parser.add_argument("--per_device_eval_batch_size", type=int, default=64)
@@ -233,6 +234,7 @@ if __name__ == "__main__":
     training_df, validation_df, testing_df = get_dataset()
     label_names = training_df.columns.tolist()[2:]
     folds = make_cross_folds(training_df, args.folds, args.seed)
+
 
     ft = FineTuning(device=args.device, model_name=args.model_name, use_bf16=args.use_bf16,
                     label_names=label_names, max_length=args.max_length)
