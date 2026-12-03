@@ -5,6 +5,8 @@
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=1
 #SBATCH --gpus=1
+#SBATCH --job-name=fine_tuning
+#SBATCH --output=logs/%x-%j.out
 
 date '+[%H:%M:%S-%d/%m/%y]'
 
@@ -20,8 +22,8 @@ echo "Activating environment"
 source jobs/env.sh
 
 echo "Starting fine-tuning"
-
-python3 part3/utils/fine_tuning.py \
+cd utils
+python3 fine_tuning.py \
   --model_name "${MODEL_NAME}" \
   --input_path "${INPUT_ID_PATH}" \
   --output_dir "${OUTPUT_ID_PATH}" \
