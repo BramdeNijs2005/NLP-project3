@@ -1,0 +1,8 @@
+[15:41:35-02/12/26]
+Activating environment
+Starting fine-tuning
+Traceback (most recent call last):
+  File "/gpfs/home5/scur0086/NLP-project3/utils/fine_tuning.py", line 9, in <module>
+    from trl import SFTConfig, SFTTrainer
+ModuleNotFoundError: No module named 'trl'
+[15:41:49-02/12/26]

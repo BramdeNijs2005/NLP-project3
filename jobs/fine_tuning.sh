@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH --time=02:00:00
+#SBATCH --time=01:00:00
 #SBATCH --partition=gpu_a100
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
@@ -28,6 +28,7 @@ python3 fine_tuning.py \
   --output_dir "${OUTPUT_ID_PATH}" \
   --use_bf16 \
   --per_device_train_batch_size 16 \
-  --per_device_eval_batch_size 16
+  --per_device_eval_batch_size 16 \
+  --folds 3
 
 date '+[%H:%M:%S-%d/%m/%y]'
