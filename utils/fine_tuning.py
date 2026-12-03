@@ -119,6 +119,7 @@ class FineTuning:
             max_length=self.max_length,
             seed=seed,
             disable_tqdm=False,
+            completion_only_loss=True,
         )
 
     def _to_dataset(self, df) -> Dataset:
@@ -206,7 +207,7 @@ if __name__ == "__main__":
     parser.add_argument("--use_bf16", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--output_dir", type=str, default="/home/eilia/nlp1/part3/lora-models")
     parser.add_argument("--seed", type=int, default=0, help="Keep equal to generate.py so the folds are identical")
-    parser.add_argument("--max_length", type=int, default=256)
+    parser.add_argument("--max_length", type=int, default=512)
     parser.add_argument("--num_train_epochs", type=int, default=1)
     parser.add_argument("--per_device_train_batch_size", type=int, default=64)
     parser.add_argument("--per_device_eval_batch_size", type=int, default=64)
@@ -234,15 +235,6 @@ if __name__ == "__main__":
     label_names = training_df.columns.tolist()[2:]
     folds = make_cross_folds(training_df, args.folds, args.seed)
 
-    print("Training data size:", len(training_df))
-    print("Number of folds:", len(folds))
-
-    for i, fold in enumerate(folds):
-        print(
-            f"Fold {i}: "
-            f"train={len(fold['train'])}, "
-            f"val={len(fold['val'])}"
-        )
 
     ft = FineTuning(device=args.device, model_name=args.model_name, use_bf16=args.use_bf16,
                     label_names=label_names, max_length=args.max_length)
