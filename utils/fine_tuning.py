@@ -234,6 +234,16 @@ if __name__ == "__main__":
     label_names = training_df.columns.tolist()[2:]
     folds = make_cross_folds(training_df, args.folds, args.seed)
 
+    print("Training data size:", len(training_df))
+    print("Number of folds:", len(folds))
+
+    for i, fold in enumerate(folds):
+        print(
+            f"Fold {i}: "
+            f"train={len(fold['train'])}, "
+            f"val={len(fold['val'])}"
+        )
+
     ft = FineTuning(device=args.device, model_name=args.model_name, use_bf16=args.use_bf16,
                     label_names=label_names, max_length=args.max_length)
     ft.load_lora_config(r=args.r, lora_alpha=args.lora_alpha, lora_dropout=args.lora_dropout,
