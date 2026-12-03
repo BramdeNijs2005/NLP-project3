@@ -222,5 +222,4 @@ if __name__ == "__main__":
         print(f"=== Fold {fold} ===")
         train_df = training_df.iloc[folds[fold]["train"]].reset_index(drop=True)
         val_df = training_df.iloc[folds[fold]["val"]].reset_index(drop=True)
-        ft.train(training_df=train_df.iloc[:100].reset_index(drop=True),
-                 validation_df=val_df.iloc[:100].reset_index(drop=True), fold=fold, output_dir=args.output_dir)
+        ft.train(training_df=train_df.iloc[:100].reset_index(drop=True), validation_df=val_df.iloc[:100].reset_index(drop=True), fold=fold, output_dir=args.output_dir)
