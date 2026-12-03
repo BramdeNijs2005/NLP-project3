@@ -211,7 +211,7 @@ if __name__ == "__main__":
 
     args = argparse.ArgumentParser()
     args.add_argument("--device", type=str, default="cuda")
-    args.add_argument("--model_name", type=str, default="qwen-0.5b-instruct", choices=["qwen-0.5b-instruct", "llama-3b-instruct", "qwen-1.7b", "qwen-0.5b-instruct-ft-lora"])
+    args.add_argument("--model_name", type=str, default="qwen-0.5b-instruct", choices=["qwen-0.5b-instruct", "llama-3b-instruct", "qwen-1.7b", "qwen-0.5b-instruct-ft-lora", "llama-3b-instruct-ft-lora", "qwen-1.7b-ft-lora" ])
     args.add_argument("--instruction_type", type=str, default="few-shot", choices=["0-shot", "few-shot"])
     args.add_argument("--seed", type=int, default=0)
     args.add_argument("--output_path", type=str, default="predictions")
