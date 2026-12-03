@@ -9,6 +9,7 @@ scikit-learn
 kagglehub
 iterative-stratification
 trl
+datasets
 
 # LLMs: prompting and LoRA fine-tuning
 torch
