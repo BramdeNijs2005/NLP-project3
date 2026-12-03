@@ -333,7 +333,7 @@ if __name__ == "__main__":
 
             Rules:
             - Many comments express no emotion. If the comment does not clearly express an emotion, answer neutral.
-            - Most comments have one emotion. Give one label; add a second only if it is clearly present.
+            - Give one label; add a second only if it is clearly present.
             - Answer with the label names only, lowercase, separated by commas.
             - Do not use any word that is not in the list.
             """)
