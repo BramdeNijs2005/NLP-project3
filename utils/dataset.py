@@ -91,6 +91,9 @@ def get_dataset():
 
 
 if __name__ == "__main__":
-    train_df, val_df, test_df = get_dataset()
-    folds = make_cross_folds(train_df, n=5)
-    save_folds(folds)
+    training_df, val_df, test_df = get_dataset()
+    folds = make_cross_folds(training_df, n=5)
+    train_df = training_df.iloc[folds[0]["train"]].reset_index(drop=True)
+    val_df = training_df.iloc[folds[0]["val"]].reset_index(drop=True)
+    print(train_df.shape)
+    print(val_df.shape)
