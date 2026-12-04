@@ -20,6 +20,7 @@ from peft import PeftModel
 from tqdm import tqdm
 import re
 import textwrap
+import pandas as pd
 from dataset import get_dataset, make_cross_folds
 
 class Generation:
@@ -217,6 +218,10 @@ if __name__ == "__main__":
     args.add_argument("--output_path", type=str, default="predictions")
     args.add_argument("--folds", type=int, default=5)
     args.add_argument("--adapter_path", type=str, default=None)
+    args.add_argument("--data", type=str, default="goemotions", choices=["goemotions", "dair-emotion"],
+                      help="goemotions = evaluate on each fold's held-out part; dair-emotion = out-of-domain tweets")
+    args.add_argument("--ood_csv", type=str, default="../data/ood/dair_emotion_test.csv",
+                      help="out-of-domain data in GoEmotions format (made by download_ood.py)")
     args.add_argument("--n_shots", type=int, default=28,
                       help="few-shot: 28 = one random example per label, fewer = that many random training comments")
     args.add_argument("--shuffle_examples", action="store_true",
@@ -280,6 +285,15 @@ if __name__ == "__main__":
     label_names = training_df.columns.tolist()[2:]
     folds = make_cross_folds(training_df, args.folds, args.seed)
 
+    # Out-of-domain: the same models/prompts/folds, but every fold is evaluated on the
+    # out-of-domain texts instead of its held-out GoEmotions comments. Saved in a separate
+    # predictions/ood/ folder so in-domain evaluation never picks these files up.
+    ood_df = None
+    if args.data != "goemotions":
+        ood_df = pd.read_csv(args.ood_csv)
+        args.output_path = os.path.join(args.output_path, "ood")
+        print(f"Out-of-domain data: {args.data}, {len(ood_df)} texts -> {args.output_path}")
+
     original_model_name = args.model_name.split("-ft")[0]
 
     os.makedirs(args.output_path, exist_ok=True)
@@ -289,6 +303,8 @@ if __name__ == "__main__":
         shot_tag = f"few-shot-{args.n_shots}-{'shuffled' if args.shuffle_examples else 'ordered'}"
     else:
         shot_tag = args.instruction_type
+    if ood_df is not None:
+        shot_tag = f"{args.data}-{shot_tag}"   # e.g. dair-emotion-0-shot
     save_data_dict = {}
     for j, fold in enumerate(folds):
         gen = Generation(
@@ -362,7 +378,8 @@ if __name__ == "__main__":
             instruction += examples_text
 
         print(f"Start generating for fold {j}")
-        generate_predictions(gen, val_df, save_data_dict, j, instruction, 64)
+        eval_df = ood_df if ood_df is not None else val_df
+        generate_predictions(gen, eval_df, save_data_dict, j, instruction, 64)
         free_generation(gen)
 
     # Free the model once, after all folds (inside the loop it deleted the model before fold 1)
