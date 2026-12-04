@@ -1,5 +1,9 @@
 """Out-of-domain evaluation: GoEmotions (Reddit) -> dair-ai/emotion (tweets).
 
+Main score: EXACT labels. The model predicts GoEmotions labels as usual; we score only the
+6 labels the tweets have (sadness, joy, love, anger, fear, surprise), with their exact names,
+and compute the in-domain baseline on the same 6 labels. Secondary check: Ekman level (below).
+
 GoEmotions has 28 labels, the tweets have 6 (sadness, joy, love, anger, fear, surprise).
 To compare them, both the gold labels and the predictions are mapped to Ekman's basic
 emotions with the official GoEmotions mapping (e.g. admiration/gratitude/love -> joy,
@@ -42,7 +46,8 @@ EKMAN_MAPPING = {
 }
 TO_EKMAN = {fine: coarse for coarse, fines in EKMAN_MAPPING.items() for fine in fines}
 EKMAN = list(EKMAN_MAPPING)                                   # 7 groups incl. neutral
-SHARED = ["anger", "fear", "joy", "sadness", "surprise"]      # in both datasets
+SHARED = ["anger", "fear", "joy", "sadness", "surprise"]      # Ekman groups in both datasets
+DAIR = ["sadness", "joy", "love", "anger", "fear", "surprise"]  # exact labels of the tweet data
 DEFAULT_MODELS = ["qwen-0.5b-instruct", "qwen-1.7b", "llama-3b-instruct",
                   "qwen-0.5b-instruct-ft-lora", "qwen-1.7b-ft-lora", "llama-3b-instruct-ft-lora"]
 
@@ -56,16 +61,35 @@ def to_ekman_matrix(label_id_lists):
     return y
 
 
+def to_fine_matrix(label_id_lists):
+    """[[ids], ...] -> (n, 28) 0/1 matrix over the GoEmotions labels."""
+    y = np.zeros((len(label_id_lists), len(GOEMOTIONS_LABELS)), dtype=int)
+    for row, ids in enumerate(label_id_lists):
+        y[row, list(ids)] = 1
+    return y
+
+
 def score_file(path):
-    """Ekman scores for one prediction file (one fold)."""
+    """Exact-label (6 dair labels) and Ekman scores for one prediction file (one fold)."""
     d = list(json.load(open(path)).values())
+    gf = to_fine_matrix([v["label"] for v in d])
+    pf = to_fine_matrix([v["predicted_label"] for v in d])
+    dc = [GOEMOTIONS_LABELS.index(x) for x in DAIR]
+    g6, p6 = gf[:, dc], pf[:, dc]
+    has6 = g6.sum(1) > 0
+    exact = {
+        "macro_f1_exact": float(f1_score(g6, p6, average="macro", zero_division=0)),
+        "hit_rate_exact": float((g6[has6] & p6[has6]).any(1).mean()),
+        "per_label_f1_exact": dict(zip(DAIR, map(float, f1_score(g6, p6, average=None, zero_division=0)))),
+        "no_valid_label_rate": float((pf.sum(1) == 0).mean()),
+    }
     g = to_ekman_matrix([v["label"] for v in d])
     p = to_ekman_matrix([v["predicted_label"] for v in d])
     cols = [EKMAN.index(e) for e in SHARED]
     gs, ps = g[:, cols], p[:, cols]
     has_gold = gs.sum(1) > 0               # comments with at least one shared emotion
     return {
-        "n": len(d),
+        "n": len(d), **exact,
         "macro_f1_shared": float(f1_score(gs, ps, average="macro", zero_division=0)),
         "micro_f1_shared": float(f1_score(gs, ps, average="micro", zero_division=0)),
         # share of texts (with a shared gold emotion) whose gold emotion is among the predicted ones
@@ -85,6 +109,10 @@ def summarise(paths):
     sd = lambda k: float(np.std([f[k] for f in folds], ddof=1)) if len(folds) > 1 else 0.0
     return {
         "n_folds": len(folds), "n_texts_per_fold": folds[0]["n"],
+        "macro_f1_exact": {"mean": mean("macro_f1_exact"), "std": sd("macro_f1_exact")},
+        "hit_rate_exact": mean("hit_rate_exact"),
+        "no_valid_label_rate": mean("no_valid_label_rate"),
+        "per_label_f1_exact": {x: float(np.mean([f["per_label_f1_exact"][x] for f in folds])) for x in DAIR},
         "macro_f1_shared": {"mean": mean("macro_f1_shared"), "std": sd("macro_f1_shared")},
         "micro_f1_shared": {"mean": mean("micro_f1_shared"), "std": sd("micro_f1_shared")},
         "hit_rate": mean("hit_rate"),
@@ -99,6 +127,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--models", nargs="+", default=DEFAULT_MODELS)
     parser.add_argument("--tag", default="0-shot", help="in-domain tag, e.g. 0-shot or few-shot-28-shuffled")
+    parser.add_argument("--ood_tag", default=None,
+                        help="out-of-domain tag if different, e.g. dair-labels-0-shot (default: same as --tag)")
     parser.add_argument("--data", default="dair-emotion")
     parser.add_argument("--folds", type=int, default=3)
     parser.add_argument("--predictions_path", default=os.path.join(repo_root, "predictions"))
@@ -106,9 +136,10 @@ def main():
     args = parser.parse_args()
     os.makedirs(args.results_path, exist_ok=True)
 
+    ood_tag = args.ood_tag or args.tag
     rows = []
     for model in args.models:
-        ood_paths = [os.path.join(args.predictions_path, "ood", f"{model}_{args.data}-{args.tag}_{f}.json")
+        ood_paths = [os.path.join(args.predictions_path, "ood", f"{model}_{args.data}-{ood_tag}_{f}.json")
                      for f in range(args.folds)]
         ind_paths = [os.path.join(args.predictions_path, f"{model}_{args.tag}_{f}.json") for f in range(args.folds)]
         if not all(map(os.path.exists, ood_paths)):
@@ -117,37 +148,46 @@ def main():
         ood = summarise(ood_paths)
         ind = summarise(ind_paths) if all(map(os.path.exists, ind_paths)) else None
 
-        out = {"model": model, "tag": args.tag, "data": args.data,
+        out = {"model": model, "in_domain_tag": args.tag, "ood_tag": ood_tag, "data": args.data,
                "out_of_domain": ood, "in_domain": ind,
-               "drop_macro_f1": (ind["macro_f1_shared"]["mean"] - ood["macro_f1_shared"]["mean"]) if ind else None}
-        with open(os.path.join(args.results_path, f"{model}_{args.data}-{args.tag}.json"), "w") as f:
+               "drop_exact": (ind["macro_f1_exact"]["mean"] - ood["macro_f1_exact"]["mean"]) if ind else None,
+               "drop_ekman": (ind["macro_f1_shared"]["mean"] - ood["macro_f1_shared"]["mean"]) if ind else None}
+        with open(os.path.join(args.results_path, f"{model}_{args.data}-{ood_tag}.json"), "w") as f:
             json.dump(out, f, indent=2)
 
         rows.append({
-            "model": model, "tag": args.tag, "data": args.data, "n_folds": ood["n_folds"],
+            "model": model, "ood_tag": ood_tag, "data": args.data, "n_folds": ood["n_folds"],
+            "in_domain_exact_macro_f1": round(ind["macro_f1_exact"]["mean"], 4) if ind else "",
+            "ood_exact_macro_f1": round(ood["macro_f1_exact"]["mean"], 4),
+            "ood_exact_macro_f1_std": round(ood["macro_f1_exact"]["std"], 4),
+            "drop_exact": round(out["drop_exact"], 4) if ind else "",
+            "ood_hit_rate_exact": round(ood["hit_rate_exact"], 4),
+            "ood_no_valid_label": round(ood["no_valid_label_rate"], 4),
+            "ood_neutral_predicted": round(ood["neutral_predicted_rate"], 4),
+            **{f"ood_f1_{x}": round(ood["per_label_f1_exact"][x], 4) for x in DAIR},
             "in_domain_ekman_macro_f1": round(ind["macro_f1_shared"]["mean"], 4) if ind else "",
             "ood_ekman_macro_f1": round(ood["macro_f1_shared"]["mean"], 4),
-            "ood_ekman_macro_f1_std": round(ood["macro_f1_shared"]["std"], 4),
-            "drop": round(out["drop_macro_f1"], 4) if ind else "",
-            "ood_hit_rate": round(ood["hit_rate"], 4),
-            "ood_neutral_predicted": round(ood["neutral_predicted_rate"], 4),
-            **{f"ood_f1_{e}": round(ood["per_emotion_f1"][e], 4) for e in SHARED},
+            "drop_ekman": round(out["drop_ekman"], 4) if ind else "",
         })
 
     if not rows:
         raise SystemExit("No out-of-domain predictions found.")
     csv_path = os.path.join(args.results_path, "ood_results.csv")
-    with open(csv_path, "w", newline="") as f:
+    new_file = not os.path.exists(csv_path)
+    with open(csv_path, "a", newline="") as f:   # appended, so the 28-label and 6-label runs end up in one table
         writer = csv.DictWriter(f, fieldnames=list(rows[0]))
-        writer.writeheader()
+        if new_file:
+            writer.writeheader()
         writer.writerows(rows)
 
-    print(f"\n{'model':28} {'in-domain':>10} {'out-of-domain':>15} {'drop':>7} {'hit rate':>9} {'neutral':>8}")
+    print(f"\nOut-of-domain run: {ood_tag}   (main score: macro-F1 over the exact labels {', '.join(DAIR)})")
+    print(f"{'model':28} {'in-domain':>10} {'out-of-domain':>15} {'drop':>7} {'hit rate':>9} {'no label':>9} {'neutral':>8} {'| Ekman in/out':>15}")
     for r in rows:
-        print(f"{r['model']:28} {str(r['in_domain_ekman_macro_f1']):>10} "
-              f"{r['ood_ekman_macro_f1']:>8} ± {r['ood_ekman_macro_f1_std']:<5} {str(r['drop']):>7} "
-              f"{r['ood_hit_rate']:>9} {r['ood_neutral_predicted']:>8}")
-    print(f"\n(Ekman macro-F1 over {', '.join(SHARED)})\nsaved {csv_path}")
+        print(f"{r['model']:28} {str(r['in_domain_exact_macro_f1']):>10} "
+              f"{r['ood_exact_macro_f1']:>8} ± {r['ood_exact_macro_f1_std']:<5} {str(r['drop_exact']):>7} "
+              f"{r['ood_hit_rate_exact']:>9} {r['ood_no_valid_label']:>9} {r['ood_neutral_predicted']:>8} "
+              f"| {r['in_domain_ekman_macro_f1']} / {r['ood_ekman_macro_f1']}")
+    print(f"\nsaved {csv_path}")
 
 
 if __name__ == "__main__":

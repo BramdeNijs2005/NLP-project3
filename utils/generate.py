@@ -220,6 +220,9 @@ if __name__ == "__main__":
     args.add_argument("--adapter_path", type=str, default=None)
     args.add_argument("--data", type=str, default="goemotions", choices=["goemotions", "dair-emotion"],
                       help="goemotions = evaluate on each fold's held-out part; dair-emotion = out-of-domain tweets")
+    args.add_argument("--label_set", type=str, default="goemotions", choices=["goemotions", "dair"],
+                      help="goemotions = prompt with all 28 labels; dair = prompt with only the 6 dair-ai/emotion "
+                           "labels (sadness, joy, love, anger, fear, surprise), 0-shot only")
     args.add_argument("--ood_csv", type=str, default="../data/ood/dair_emotion_test.csv",
                       help="out-of-domain data in GoEmotions format (made by download_ood.py)")
     args.add_argument("--n_shots", type=int, default=28,
@@ -259,7 +262,7 @@ if __name__ == "__main__":
                 save_data_dict[fold][idx] = {
                     "sentence": sentence,
                     "generated_string": generated_string,
-                    "predicted_label": parse_generated_string(generated_string, label_names),
+                    "predicted_label": parse_labels(generated_string),
                     "label": label,
                 }
 
@@ -269,6 +272,14 @@ if __name__ == "__main__":
             # JSON keys must be strings
             json.dump({str(k): v for k, v in save_data_dict[fold].items()}, f, indent=4)
 
+
+    def parse_labels(generated_string):
+        """GoEmotions label ids in the answer; with --label_set dair only the 6 dair labels count
+        (anything else, including the neutral fallback, is dropped, so [] = no valid label)."""
+        ids = parse_generated_string(generated_string, label_names)
+        if allowed_ids is not None:
+            ids = [i for i in ids if i in allowed_ids]
+        return ids
 
     def free_generation(gen):
         # Drop model/tokenizer refs so the next fold can load without OOM.
@@ -303,8 +314,30 @@ if __name__ == "__main__":
         shot_tag = f"few-shot-{args.n_shots}-{'shuffled' if args.shuffle_examples else 'ordered'}"
     else:
         shot_tag = args.instruction_type
+    if args.label_set == "dair" and args.instruction_type != "0-shot":
+        raise ValueError("--label_set dair only supports 0-shot (the few-shot examples use GoEmotions labels)")
+    if args.label_set == "dair":
+        shot_tag = f"dair-labels-{shot_tag}"   # e.g. dair-labels-0-shot
     if ood_df is not None:
-        shot_tag = f"{args.data}-{shot_tag}"   # e.g. dair-emotion-0-shot
+        shot_tag = f"{args.data}-{shot_tag}"   # e.g. dair-emotion-0-shot / dair-emotion-dair-labels-0-shot
+
+    DAIR_LABELS = ["sadness", "joy", "love", "anger", "fear", "surprise"]
+    allowed_ids = [label_names.index(x) for x in DAIR_LABELS] if args.label_set == "dair" else None
+    DAIR_INSTRUCTION = textwrap.dedent("""\
+        You label the emotion expressed in a short social media post.
+
+        Choose exactly one label from this list, and ONLY from this list:
+        sadness - unhappiness or sorrow
+        joy - happiness or pleasure
+        love - strong affection
+        anger - strong displeasure or hostility
+        fear - being afraid or worried
+        surprise - astonishment at something unexpected
+
+        Rules:
+        - Answer with one label name only, lowercase.
+        - Do not use any word that is not in the list.
+        """)
     save_data_dict = {}
     for j, fold in enumerate(folds):
         gen = Generation(
@@ -378,6 +411,8 @@ if __name__ == "__main__":
             instruction += examples_text
 
         print(f"Start generating for fold {j}")
+        if args.label_set == "dair":
+            instruction = DAIR_INSTRUCTION
         eval_df = ood_df if ood_df is not None else val_df
         generate_predictions(gen, eval_df, save_data_dict, j, instruction, 64)
         free_generation(gen)
