@@ -9,7 +9,7 @@ import pandas as pd
 import torch
 
 from nltk.tokenize import sent_tokenize
-from transformers import T5Tokenizer, T5ForConditionalGeneration
+from transformers import AutoTokenizer, T5ForConditionalGeneration
 
 from dataset import get_dataset, make_cross_folds
 
@@ -28,8 +28,9 @@ class DipperParaphraser:
     ):
         time1 = time.time()
 
-        self.tokenizer = T5Tokenizer.from_pretrained(
-            "google/t5-v1_1-xxl"
+        self.tokenizer = AutoTokenizer.from_pretrained(
+            "google/t5-v1_1-xxl",
+            use_fast=False
         )
 
         self.model = T5ForConditionalGeneration.from_pretrained(
