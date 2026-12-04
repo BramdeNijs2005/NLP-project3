@@ -92,21 +92,8 @@ def get_dataset():
 
 if __name__ == "__main__":
     training_df, val_df, test_df = get_dataset()
-
-    random_comments = training_df.sample(
-        n=min(100, len(training_df)),
-        random_state=42
-    )
-
-    for i, text in enumerate(random_comments["text"], start=1):
-        print(f"{i}. {text}\n")
-
-    random_comments = training_df.sample(
-        n=min(100, len(training_df)),
-        random_state=42
-    )
-
-    random_comments[["text"]].to_csv(
-        "../data/random_comments.csv",
-        index=False
-    )
+    folds = make_cross_folds(training_df, n=5)
+    train_df = training_df.iloc[folds[0]["train"]].reset_index(drop=True)
+    val_df = training_df.iloc[folds[0]["val"]].reset_index(drop=True)
+    print(train_df.shape)
+    print(val_df.shape)
