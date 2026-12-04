@@ -17,7 +17,7 @@ export HF_HUB_OFFLINE=1   # models come from the cache filled by jobs/download_m
 
 MODEL_NAME="llama-3b-instruct-ft-lora"
 
-INSTRUCTION_TYPE="few-shot"
+INSTRUCTION_TYPE="0-shot"
 SEED=0
 # few-shot only: 28 = one random example per label, fewer = random comments; SHUFFLE=true shuffles their order
 N_SHOTS=28
@@ -44,10 +44,14 @@ source jobs/env.sh
 echo "Executing python script"
 #Generating the in-distribution predictions
 cd utils
+# Paths are relative to utils/ (the CSVs live in the repo root, hence ../)
 python generate_compare.py \
-    --model_name qwen-0.5b-instruct \
-    --instruction_type few-shot \
-    --compare_files random_comments.csv random_comments_paraphrased.csv \
-    --output_path predictions/comparison
+    --model_name "${MODEL_NAME}" \
+    --instruction_type "${INSTRUCTION_TYPE}" \
+    --folds "${FOLDS}" \
+    --adapter_path lora-models \
+    --compare_files ../random_comments.csv ../random_comments_paraphrased.csv \
+    --output_path ../predictions/comparison
+cd ..
 
 date '+[%H:%M:%S-%d/%m/%y]'
